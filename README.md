@@ -1,10 +1,42 @@
-# tapline
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img alt="tapline" src="docs/logo.svg" width="320">
+</picture>
+
+**Hold the connections webhooks can't. Deliver the events as signed batches.**
+
+[![CI](https://github.com/enyonee/tapline/actions/workflows/ci.yml/badge.svg)](https://github.com/enyonee/tapline/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/enyonee/tapline.svg)](https://pkg.go.dev/github.com/enyonee/tapline)
+[![Go Report Card](https://goreportcard.com/badge/github.com/enyonee/tapline)](https://goreportcard.com/report/github.com/enyonee/tapline)
+[![Go version](https://img.shields.io/github/go-mod/go-version/enyonee/tapline)](go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+</div>
 
 tapline is a small Go service that holds long-lived connections to sources that
 cannot call a webhook, and delivers their events to your HTTP API (the
 *receiver*) in signed batches.
 
-Supported transports:
+## Why
+
+Slack Socket Mode, Discord Gateway, SSE streams, IMAP mailboxes and MQTT brokers
+all need a process that stays connected, resumes after a drop and acknowledges
+messages at the right moment. tapline is that process, so your backend stays a
+plain stateless HTTP service: it receives batches, stores them, and answers 2xx.
+The source is acknowledged only after that answer, and tapline itself stores no
+events.
+
+```mermaid
+flowchart LR
+    S["Sources<br/>WebSocket, SSE, poll,<br/>IMAP IDLE, MQTT"] --> T["tapline"]
+    T -->|"signed batches<br/>(HMAC-SHA256)"| R["Your receiver<br/>(HTTP API)"]
+    R -->|"2xx"| T
+    T -->|"ack after 2xx"| S
+```
+
+## Protocols
 
 | Transport   | What it covers                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
@@ -43,23 +75,35 @@ poll answer), `items` (polled items) and `now`.
   honouring `Retry-After`.
 - tapline stores no events itself: durability lives in the receiver.
 
-## Security
+## Quick start
 
-- **Public addresses only (SSRF guard).** Every name is resolved once, every
-  resolved address is checked, and the socket connects to exactly the checked
-  address (no DNS rebinding window); redirects and `resume_url`s are checked
-  the same way. Refused: private networks, loopback, link-local and cloud
-  metadata addresses, CGNAT, `localhost`, `*.local`, `*.internal`, `*.svc`, and
-  any extra CIDRs from `TAPLINE_DENY_CIDRS`. Proxies from the environment are
-  ignored.
-- **Ports and schemes.** Ports 443, 993, 8443 and 8883; port 143 only for IMAP
-  with mandatory STARTTLS. Schemes `https`, `wss`, `imaps`, `mqtts`.
-  Credentials in URLs are refused (use headers and secrets).
-- **Limits per connection.** Messages up to 1 MiB, 120 events per minute, a
-  delivery queue of 1000 events; connections per tenant and in total are
-  configurable.
-- **Redaction.** Secret values and URL queries are removed from error messages,
-  statuses and logs. Metrics carry transports and codes only.
+You need an HTTP receiver that implements the [receiver protocol](#receiver-protocol).
+
+```bash
+export TAPLINE_API_URL=https://receiver.example.com/tapline
+export TAPLINE_SECRET=$(openssl rand -hex 32)   # at least 32 bytes, shared with the receiver
+```
+
+Run from source:
+
+```bash
+go run ./cmd/tapline
+```
+
+Install the binary:
+
+```bash
+go install github.com/enyonee/tapline/cmd/tapline@latest
+tapline
+```
+
+Docker (build locally; no image is published):
+
+```bash
+docker build -t tapline .
+docker run --rm -p 8080:8080 -p 9090:9090 \
+  -e TAPLINE_API_URL -e TAPLINE_SECRET tapline
+```
 
 ## Configuration
 
@@ -79,23 +123,9 @@ state was read within the last two minutes. Prometheus metrics:
 `tapline_events_total`, `tapline_connection_errors_total`,
 `tapline_connections`, `tapline_api_errors_total`, `tapline_sends_total`.
 
-## Running
 
-```bash
-export TAPLINE_API_URL=https://receiver.example.com/tapline
-export TAPLINE_SECRET=$(openssl rand -hex 32)
-go run ./cmd/tapline
-```
+### Development
 
-With Docker:
-
-```bash
-docker build -t tapline .
-docker run --rm -p 8080:8080 -p 9090:9090 \
-  -e TAPLINE_API_URL -e TAPLINE_SECRET tapline
-```
-
-Development checks:
 
 ```bash
 go vet ./...
@@ -183,6 +213,42 @@ def valid(secret: bytes, domain: str, method: str, path: str, headers, body: byt
     want = hmac.new(secret, signed.encode(), hashlib.sha256).hexdigest()
     return hmac.compare_digest(want, sig)  # then reject the nonce if already seen
 ```
+
+## Security
+
+- **Public addresses only (SSRF guard).** Every name is resolved once, every
+  resolved address is checked, and the socket connects to exactly the checked
+  address (no DNS rebinding window); redirects and `resume_url`s are checked
+  the same way. Refused: private networks, loopback, link-local and cloud
+  metadata addresses, CGNAT, `localhost`, `*.local`, `*.internal`, `*.svc`, and
+  any extra CIDRs from `TAPLINE_DENY_CIDRS`. Proxies from the environment are
+  ignored.
+- **Ports and schemes.** Ports 443, 993, 8443 and 8883; port 143 only for IMAP
+  with mandatory STARTTLS. Schemes `https`, `wss`, `imaps`, `mqtts`.
+  Credentials in URLs are refused (use headers and secrets).
+- **Limits per connection.** Messages up to 1 MiB, 120 events per minute, a
+  delivery queue of 1000 events; connections per tenant and in total are
+  configurable.
+- **Redaction.** Secret values and URL queries are removed from error messages,
+  statuses and logs. Metrics carry transports and codes only.
+
+## FAQ
+
+**Does tapline store events?** No. Durability lives in the receiver.
+
+**Can I get duplicates?** Yes, after a network error or 5xx a batch is retried.
+Deduplicate by event id.
+
+**Can it reach my internal network?** No. Private, loopback and link-local
+addresses are refused; see [Security](#security).
+
+**How does it learn which connections to hold?** It long-polls `GET /desired` on
+the receiver and holds exactly the listed connections.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md).
 
 ## License
 

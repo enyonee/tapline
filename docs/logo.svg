@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96" role="img" aria-label="tapline">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M8 48h22" stroke="#94a3b8"/>
+    <circle cx="44" cy="48" r="9" fill="#0891b2" stroke="none"/>
+    <path d="M44 48c0-22 18-30 38-30" stroke="#0891b2"/>
+    <path d="M44 48h38" stroke="#0891b2"/>
+    <path d="M44 48c0 22 18 30 38 30" stroke="#0891b2"/>
+    <circle cx="88" cy="18" r="4" fill="#0891b2" stroke="none"/>
+    <circle cx="88" cy="48" r="4" fill="#0891b2" stroke="none"/>
+    <circle cx="88" cy="78" r="4" fill="#0891b2" stroke="none"/>
+  </g>
+  <text x="112" y="62" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-1" fill="#0f172a">tapline</text>
+</svg>
