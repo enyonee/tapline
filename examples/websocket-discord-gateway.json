@@ -1,0 +1,95 @@
+{
+  "transport": "websocket",
+  "connect": {
+    "url": "wss://gateway.discord.gg/?v=10&encoding=json"
+  },
+  "state": {
+    "persist": [
+      "seq",
+      "session_id",
+      "resume_url"
+    ],
+    "init": {
+      "seq": null
+    }
+  },
+  "rules": [
+    {
+      "when": "has(msg.s) && msg.s != null",
+      "do": [
+        {
+          "set": {
+            "seq": "msg.s"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.op == 10",
+      "do": [
+        {
+          "timer": {
+            "name": "hb",
+            "everyMs": "msg.d.heartbeat_interval",
+            "send": {
+              "json": {
+                "op": 1,
+                "d": "${state.seq}"
+              }
+            },
+            "expectWhen": "msg.op == 11",
+            "missLimit": 1
+          }
+        },
+        {
+          "send": {
+            "json": "${has(state.session_id) && state.session_id != null ? {'op': 6, 'd': {'token': secret.token, 'session_id': state.session_id, 'seq': state.seq}} : {'op': 2, 'd': {'token': secret.token, 'intents': 33281}}}"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.op == 0 && msg.t == 'READY'",
+      "do": [
+        {
+          "set": {
+            "session_id": "msg.d.session_id",
+            "resume_url": "msg.d.resume_gateway_url"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.op == 0 && msg.t in ['MESSAGE_CREATE']",
+      "do": [
+        {
+          "emit": {
+            "eventId": "msg.t + ':' + msg.d.id",
+            "type": "msg.t"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.op == 7",
+      "do": [
+        {
+          "reconnect": {
+            "mode": "resume",
+            "url": "state.resume_url + '?v=10&encoding=json'"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.op == 9",
+      "do": [
+        {
+          "reconnect": {
+            "mode": "fresh"
+          }
+        }
+      ]
+    }
+  ]
+}

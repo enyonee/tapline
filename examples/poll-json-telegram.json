@@ -1,0 +1,23 @@
+{
+  "transport": "http_poll",
+  "request": {
+    "method": "GET",
+    "url": "https://api.telegram.org/bot${secret.token}/getUpdates?timeout=50&offset=${has(state.offset) ? state.offset : 0}"
+  },
+  "format": "json",
+  "everySeconds": 60,
+  "longPollSeconds": 50,
+  "items": "resp.result",
+  "emit": {
+    "eventId": "string(msg.update_id)",
+    "type": "'update'"
+  },
+  "set": {
+    "offset": "items.size() > 0 ? math.greatest(items.map(u, u.update_id)) + 1 : (has(state.offset) ? state.offset : 0)"
+  },
+  "state": {
+    "persist": [
+      "offset"
+    ]
+  }
+}

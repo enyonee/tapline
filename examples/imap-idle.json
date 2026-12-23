@@ -1,0 +1,13 @@
+{
+  "transport": "imap",
+  "connect": {
+    "host": "imap.example.com",
+    "port": 993,
+    "tls": "implicit",
+    "username": "${secret.user}",
+    "password": "${secret.password}",
+    "mailbox": "INBOX"
+  },
+  "bodyPreviewKb": 8,
+  "refreshMinutes": 25
+}

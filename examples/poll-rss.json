@@ -1,0 +1,9 @@
+{
+  "transport": "http_poll",
+  "request": {
+    "method": "GET",
+    "url": "https://example.com/feed.xml"
+  },
+  "format": "feed",
+  "everySeconds": 900
+}

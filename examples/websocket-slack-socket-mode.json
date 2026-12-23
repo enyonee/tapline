@@ -1,0 +1,51 @@
+{
+  "transport": "websocket",
+  "connect": {
+    "url": "${resp.url}"
+  },
+  "bootstrap": {
+    "request": {
+      "method": "POST",
+      "url": "https://slack.com/api/apps.connections.open",
+      "headers": {
+        "Authorization": "Bearer ${secret.app_token}"
+      }
+    },
+    "extract": {
+      "url": "resp.url"
+    }
+  },
+  "rules": [
+    {
+      "when": "msg.type == 'events_api'",
+      "do": [
+        {
+          "emit": {
+            "eventId": "msg.payload.event_id",
+            "type": "msg.payload.event.type"
+          }
+        },
+        {
+          "ack": {
+            "send": {
+              "json": {
+                "envelope_id": "${msg.envelope_id}"
+              }
+            },
+            "after": "stored"
+          }
+        }
+      ]
+    },
+    {
+      "when": "msg.type == 'disconnect'",
+      "do": [
+        {
+          "reconnect": {
+            "mode": "fresh"
+          }
+        }
+      ]
+    }
+  ]
+}

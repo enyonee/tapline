@@ -1,0 +1,14 @@
+{
+  "transport": "sse",
+  "connect": {
+    "url": "https://mastodon.social/api/v1/streaming/user",
+    "headers": {
+      "Authorization": "Bearer ${secret.token}"
+    }
+  },
+  "emit": {
+    "eventId": "msg.data.id",
+    "type": "msg.event"
+  },
+  "filter": "msg.event == 'update'"
+}

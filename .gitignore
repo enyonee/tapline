@@ -1,0 +1,19 @@
+# Binaries
+/tapline
+/loadtest
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

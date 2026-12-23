@@ -1,0 +1,18 @@
+{
+  "transport": "mqtt",
+  "connect": {
+    "url": "mqtts://broker.example.com:8883",
+    "username": "${secret.user}",
+    "password": "${secret.password}"
+  },
+  "topics": [
+    {
+      "filter": "home/+/state",
+      "qos": 1
+    }
+  ],
+  "emit": {
+    "eventId": "msg.topic + ':' + string(msg.messageId)",
+    "type": "'mqtt.message'"
+  }
+}
